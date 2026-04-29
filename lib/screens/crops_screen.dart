@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../models/crop.dart';
+import '../models/harvest.dart';
 import '../providers/app_provider.dart';
 import '../utils/constants.dart';
 
@@ -13,7 +14,7 @@ class CropsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My Crops'),
+        title: const Text('KhetBook'),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),

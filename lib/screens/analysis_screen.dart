@@ -100,13 +100,13 @@ class AnalysisScreen extends StatelessWidget {
                 const SizedBox(height: 12),
                 _ExpensePieChart(byCat: byCat, total: totalExp),
                 const SizedBox(height: 12),
-                ...byCat.entries.toList()
-                  ..sort((a, b) => b.value.compareTo(a.value))
-                  ..map((e) => _CategoryRow(
-                        cat: e.key,
-                        amount: e.value,
-                        total: totalExp,
-                      )),
+                ...(byCat.entries.toList()
+                      ..sort((a, b) => b.value.compareTo(a.value)))
+                    .map((e) => _CategoryRow(
+                          cat: e.key,
+                          amount: e.value,
+                          total: totalExp,
+                        )),
               ],
 
               // ── Smart insights ─────────────────────────────────────────
