@@ -2,6 +2,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/app_strings.dart';
 import '../models/expense.dart';
 import '../providers/app_provider.dart';
 import '../utils/constants.dart';
@@ -11,130 +12,135 @@ class AnalysisScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final provider = context.watch<AppProvider>();
+    final s = provider.strings;
     return Scaffold(
-      appBar: AppBar(title: const Text('Analysis')),
-      body: Consumer<AppProvider>(
-        builder: (context, provider, _) {
-          if (provider.crops.isEmpty) {
-            return const Center(
+      appBar: AppBar(title: Text(s.navAnalysis)),
+      body: provider.crops.isEmpty
+          ? Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.bar_chart, size: 72, color: Color(0xFFBDBDBD)),
-                  SizedBox(height: 16),
-                  Text('No data yet',
-                      style: TextStyle(
+                  const Icon(Icons.bar_chart,
+                      size: 72, color: Color(0xFFBDBDBD)),
+                  const SizedBox(height: 16),
+                  Text(s.noDataYet,
+                      style: const TextStyle(
                           fontSize: 20, fontWeight: FontWeight.w600)),
-                  SizedBox(height: 8),
-                  Text('Add crops, expenses, and harvest\nto see your analysis',
+                  const SizedBox(height: 8),
+                  Text(s.noDataSub,
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.grey)),
+                      style: const TextStyle(color: Colors.grey)),
                 ],
               ),
-            );
-          }
+            )
+          : _buildBody(context, provider, s),
+    );
+  }
 
-          final totalRev = provider.totalRevenue();
-          final totalExp = provider.totalExpenses();
-          final net = provider.netProfit();
-          final roi = totalExp > 0 ? net / totalExp * 100 : 0.0;
-          final byCat = provider.expensesByCategory();
-          final insights = provider.smartInsights();
-          final seasonCmp = provider.seasonComparison();
+  Widget _buildBody(
+      BuildContext context, AppProvider provider, AppStrings s) {
+    final totalRev = provider.totalRevenue();
+    final totalExp = provider.totalExpenses();
+    final net = provider.netProfit();
+    final roi = totalExp > 0 ? net / totalExp * 100 : 0.0;
+    final byCat = provider.expensesByCategory();
+    final insights = provider.smartInsights();
+    final seasonCmp = provider.seasonComparison();
 
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              // ── Summary cards ─────────────────────────────────────────
-              Text('Overview',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold)),
-              const SizedBox(height: 10),
-              GridView.count(
-                crossAxisCount: 2,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-                childAspectRatio: 2.2,
-                children: [
-                  _SummaryTile(
-                    label: 'Total Crops',
-                    value: provider.crops.length.toString(),
-                    icon: Icons.grass,
-                    color: kGreen800,
-                  ),
-                  _SummaryTile(
-                    label: 'Total Investment',
-                    value: fmtCurrency(totalExp),
-                    icon: Icons.trending_down,
-                    color: kRed700,
-                  ),
-                  _SummaryTile(
-                    label: 'Total Revenue',
-                    value: fmtCurrency(totalRev),
-                    icon: Icons.trending_up,
-                    color: kBlue800,
-                  ),
-                  _SummaryTile(
-                    label: 'Net Profit/Loss',
-                    value: '${net >= 0 ? '+' : ''}${fmtCurrency(net)}',
-                    icon: net >= 0 ? Icons.thumb_up : Icons.thumb_down,
-                    color: net >= 0 ? kGreen800 : kRed700,
-                  ),
-                ],
-              ),
-              if (totalExp > 0) ...[
-                const SizedBox(height: 8),
-                _RoiBadge(roi: roi),
-              ],
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        // ── Summary cards ─────────────────────────────────────────
+        Text(s.overview,
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 10),
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          crossAxisSpacing: 10,
+          mainAxisSpacing: 10,
+          childAspectRatio: 2.2,
+          children: [
+            _SummaryTile(
+              label: s.totalCrops,
+              value: provider.crops.length.toString(),
+              icon: Icons.grass,
+              color: kGreen800,
+            ),
+            _SummaryTile(
+              label: s.totalInvestment,
+              value: fmtCurrency(totalExp),
+              icon: Icons.trending_down,
+              color: kRed700,
+            ),
+            _SummaryTile(
+              label: s.totalRevenue,
+              value: fmtCurrency(totalRev),
+              icon: Icons.trending_up,
+              color: kBlue800,
+            ),
+            _SummaryTile(
+              label: s.netProfitLoss,
+              value: '${net >= 0 ? '+' : ''}${fmtCurrency(net)}',
+              icon: net >= 0 ? Icons.thumb_up : Icons.thumb_down,
+              color: net >= 0 ? kGreen800 : kRed700,
+            ),
+          ],
+        ),
+        if (totalExp > 0) ...[
+          const SizedBox(height: 8),
+          _RoiBadge(roi: roi, strings: s),
+        ],
 
-              // ── Expense breakdown ─────────────────────────────────────
-              if (byCat.isNotEmpty) ...[
-                const SizedBox(height: 24),
-                Text('Expense Breakdown',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.bold)),
-                const SizedBox(height: 12),
-                _ExpensePieChart(byCat: byCat, total: totalExp),
-                const SizedBox(height: 12),
-                ...(byCat.entries.toList()
-                      ..sort((a, b) => b.value.compareTo(a.value)))
-                    .map((e) => _CategoryRow(
-                          cat: e.key,
-                          amount: e.value,
-                          total: totalExp,
-                        )),
-              ],
+        // ── Expense breakdown ─────────────────────────────────────
+        if (byCat.isNotEmpty) ...[
+          const SizedBox(height: 24),
+          Text(s.expenseBreakdown,
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 12),
+          _ExpensePieChart(byCat: byCat, total: totalExp),
+          const SizedBox(height: 12),
+          ...(byCat.entries.toList()
+                ..sort((a, b) => b.value.compareTo(a.value)))
+              .map((e) => _CategoryRow(
+                    cat: e.key,
+                    amount: e.value,
+                    total: totalExp,
+                    strings: s,
+                  )),
+        ],
 
-              // ── Smart insights ─────────────────────────────────────────
-              const SizedBox(height: 24),
-              Text('Smart Insights',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 10),
-              ...insights.map((insight) => _InsightCard(text: insight)),
+        // ── Smart insights ─────────────────────────────────────────
+        const SizedBox(height: 24),
+        Text(s.smartInsightsLabel,
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 10),
+        ...insights.map((insight) => _InsightCard(text: insight)),
 
-              // ── Season comparison ──────────────────────────────────────
-              if (seasonCmp.isNotEmpty) ...[
-                const SizedBox(height: 24),
-                Text('Season Comparison',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.bold)),
-                const SizedBox(height: 10),
-                _SeasonTable(data: seasonCmp),
-              ],
-              const SizedBox(height: 20),
-            ],
-          );
-        },
-      ),
+        // ── Season comparison ──────────────────────────────────────
+        if (seasonCmp.isNotEmpty) ...[
+          const SizedBox(height: 24),
+          Text(s.seasonComparison,
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 10),
+          _SeasonTable(data: seasonCmp, strings: s),
+        ],
+        const SizedBox(height: 20),
+      ],
     );
   }
 }
@@ -189,7 +195,8 @@ class _SummaryTile extends StatelessWidget {
 
 class _RoiBadge extends StatelessWidget {
   final double roi;
-  const _RoiBadge({required this.roi});
+  final AppStrings strings;
+  const _RoiBadge({required this.roi, required this.strings});
 
   @override
   Widget build(BuildContext context) {
@@ -212,7 +219,7 @@ class _RoiBadge extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Return on Investment',
+              Text(strings.returnOnInvestment,
                   style: TextStyle(
                       color: color.withOpacity(0.8), fontSize: 12)),
               Text(
@@ -293,8 +300,12 @@ class _CategoryRow extends StatelessWidget {
   final ExpenseCategory cat;
   final double amount;
   final double total;
+  final AppStrings strings;
   const _CategoryRow(
-      {required this.cat, required this.amount, required this.total});
+      {required this.cat,
+      required this.amount,
+      required this.total,
+      required this.strings});
 
   @override
   Widget build(BuildContext context) {
@@ -307,7 +318,7 @@ class _CategoryRow extends StatelessWidget {
             children: [
               Icon(cat.icon, color: cat.color, size: 16),
               const SizedBox(width: 8),
-              Text(cat.displayName,
+              Text(strings.categoryName(cat),
                   style: const TextStyle(fontWeight: FontWeight.w500)),
               const Spacer(),
               Text(fmtCurrency(amount),
@@ -363,10 +374,12 @@ class _InsightCard extends StatelessWidget {
 
 class _SeasonTable extends StatelessWidget {
   final Map<String, Map<String, double>> data;
-  const _SeasonTable({required this.data});
+  final AppStrings strings;
+  const _SeasonTable({required this.data, required this.strings});
 
   @override
   Widget build(BuildContext context) {
+    final s = strings;
     return Container(
       decoration: BoxDecoration(
         border: Border.all(color: Colors.grey.shade300),
@@ -385,14 +398,13 @@ class _SeasonTable extends StatelessWidget {
           3: FlexColumnWidth(1.2),
         },
         children: [
-          // Header
           TableRow(
             decoration: BoxDecoration(color: kGreen800.withOpacity(0.08)),
-            children: const [
-              _TCell('Season', isHeader: true),
-              _TCell('Revenue', isHeader: true),
-              _TCell('Expenses', isHeader: true),
-              _TCell('Profit', isHeader: true),
+            children: [
+              _TCell(s.seasonCol, isHeader: true),
+              _TCell(s.revenueCol, isHeader: true),
+              _TCell(s.expensesCol, isHeader: true),
+              _TCell(s.profitCol, isHeader: true),
             ],
           ),
           ...data.entries.map((e) {
@@ -417,7 +429,7 @@ class _SeasonTable extends StatelessWidget {
                       ),
                       const SizedBox(width: 6),
                       Expanded(
-                        child: Text(season,
+                        child: Text(s.seasonName(season),
                             style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600)),

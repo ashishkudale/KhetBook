@@ -1,4 +1,4 @@
-enum YieldUnit { quintal, kg, tonne, bags }
+enum YieldUnit { quintal, kg, tonne, bags, crateBox }
 
 extension YieldUnitExt on YieldUnit {
   String get displayName {
@@ -11,6 +11,8 @@ extension YieldUnitExt on YieldUnit {
         return 'Tonne';
       case YieldUnit.bags:
         return 'Bags';
+      case YieldUnit.crateBox:
+        return 'Crate/Box';
     }
   }
 
@@ -24,56 +26,92 @@ extension YieldUnitExt on YieldUnit {
         return 1000.0;
       case YieldUnit.bags:
         return 50.0;
+      case YieldUnit.crateBox:
+        return 25.0;
     }
   }
 }
 
-class HarvestSale {
+class Harvest {
   final String id;
   final String cropId;
-  final double yieldQty;
-  final YieldUnit yieldUnit;
-  final DateTime harvestDate;
+  final double qty;
+  final YieldUnit unit;
+  final DateTime date;
   final String qualityGrade;
-  final double salePrice;
-  final String? buyerName;
-  final double? msp;
 
-  const HarvestSale({
+  const Harvest({
     required this.id,
     required this.cropId,
-    required this.yieldQty,
-    required this.yieldUnit,
-    required this.harvestDate,
+    required this.qty,
+    required this.unit,
+    required this.date,
     required this.qualityGrade,
-    required this.salePrice,
-    this.buyerName,
-    this.msp,
   });
 
-  double get totalRevenue => yieldQty * salePrice;
+  double get qtyInKg => qty * unit.toKgFactor;
 
   Map<String, dynamic> toMap() => {
         'id': id,
         'cropId': cropId,
-        'yieldQty': yieldQty,
-        'yieldUnit': yieldUnit.name,
-        'harvestDate': harvestDate.toIso8601String(),
+        'qty': qty,
+        'unit': unit.name,
+        'date': date.toIso8601String(),
         'qualityGrade': qualityGrade,
-        'salePrice': salePrice,
+      };
+
+  factory Harvest.fromMap(Map map) => Harvest(
+        id: map['id'] as String,
+        cropId: map['cropId'] as String,
+        qty: (map['qty'] as num).toDouble(),
+        unit: YieldUnit.values.firstWhere((u) => u.name == map['unit']),
+        date: DateTime.parse(map['date'] as String),
+        qualityGrade: map['qualityGrade'] as String,
+      );
+}
+
+class Sale {
+  final String id;
+  final String cropId;
+  final double qty;
+  final YieldUnit unit;
+  final double pricePerUnit;
+  final DateTime date;
+  final String? buyerName;
+  final double? msp;
+
+  const Sale({
+    required this.id,
+    required this.cropId,
+    required this.qty,
+    required this.unit,
+    required this.pricePerUnit,
+    required this.date,
+    this.buyerName,
+    this.msp,
+  });
+
+  double get totalRevenue => qty * pricePerUnit;
+  double get qtyInKg => qty * unit.toKgFactor;
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'cropId': cropId,
+        'qty': qty,
+        'unit': unit.name,
+        'pricePerUnit': pricePerUnit,
+        'date': date.toIso8601String(),
         'buyerName': buyerName,
         'msp': msp,
       };
 
-  factory HarvestSale.fromMap(Map map) => HarvestSale(
+  factory Sale.fromMap(Map map) => Sale(
         id: map['id'] as String,
         cropId: map['cropId'] as String,
-        yieldQty: (map['yieldQty'] as num).toDouble(),
-        yieldUnit:
-            YieldUnit.values.firstWhere((u) => u.name == map['yieldUnit']),
-        harvestDate: DateTime.parse(map['harvestDate'] as String),
-        qualityGrade: map['qualityGrade'] as String,
-        salePrice: (map['salePrice'] as num).toDouble(),
+        qty: (map['qty'] as num).toDouble(),
+        unit: YieldUnit.values.firstWhere((u) => u.name == map['unit']),
+        pricePerUnit: (map['pricePerUnit'] as num).toDouble(),
+        date: DateTime.parse(map['date'] as String),
         buyerName: map['buyerName'] as String?,
         msp: map['msp'] != null ? (map['msp'] as num).toDouble() : null,
       );

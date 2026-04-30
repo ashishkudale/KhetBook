@@ -14,7 +14,8 @@ void main() async {
   await Hive.initFlutter();
   await Hive.openBox('crops');
   await Hive.openBox('expenses');
-  await Hive.openBox('harvests');
+  await Hive.openBox('harvest_events');
+  await Hive.openBox('sales');
   runApp(
     ChangeNotifierProvider(
       create: (_) => AppProvider(),
@@ -74,34 +75,39 @@ class _HomeScreenState extends State<_HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: _screens[_index],
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.grass_outlined),
-            selectedIcon: Icon(Icons.grass),
-            label: 'My Crops',
+    return Consumer<AppProvider>(
+      builder: (context, provider, _) {
+        final s = provider.strings;
+        return Scaffold(
+          body: _screens[_index],
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: _index,
+            onDestinationSelected: (i) => setState(() => _index = i),
+            destinations: [
+              NavigationDestination(
+                icon: const Icon(Icons.grass_outlined),
+                selectedIcon: const Icon(Icons.grass),
+                label: s.navCrops,
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.receipt_long_outlined),
+                selectedIcon: const Icon(Icons.receipt_long),
+                label: s.navExpenses,
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.agriculture_outlined),
+                selectedIcon: const Icon(Icons.agriculture),
+                label: s.navHarvest,
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.bar_chart_outlined),
+                selectedIcon: const Icon(Icons.bar_chart),
+                label: s.navAnalysis,
+              ),
+            ],
           ),
-          NavigationDestination(
-            icon: Icon(Icons.receipt_long_outlined),
-            selectedIcon: Icon(Icons.receipt_long),
-            label: 'Expenses',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.agriculture_outlined),
-            selectedIcon: Icon(Icons.agriculture),
-            label: 'Harvest',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.bar_chart_outlined),
-            selectedIcon: Icon(Icons.bar_chart),
-            label: 'Analysis',
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

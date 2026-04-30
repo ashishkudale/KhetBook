@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
 import 'package:uuid/uuid.dart';
+import '../l10n/app_strings.dart';
 import '../models/crop.dart';
 import '../models/expense.dart';
 import '../models/harvest.dart';
@@ -8,41 +9,59 @@ import '../models/harvest.dart';
 class AppProvider extends ChangeNotifier {
   static const _cropsBoxName = 'crops';
   static const _expensesBoxName = 'expenses';
-  static const _harvestsBoxName = 'harvests';
+  static const _harvestsBoxName = 'harvest_events';
+  static const _salesBoxName = 'sales';
 
   final _uuid = const Uuid();
 
   List<Crop> _crops = [];
   List<Expense> _expenses = [];
-  List<HarvestSale> _harvests = [];
+  List<Harvest> _harvests = [];
+  List<Sale> _sales = [];
+
+  String _locale = 'mr';
 
   List<Crop> get crops => List.unmodifiable(_crops);
   List<Expense> get expenses => List.unmodifiable(_expenses);
-  List<HarvestSale> get harvests => List.unmodifiable(_harvests);
+  List<Harvest> get harvests => List.unmodifiable(_harvests);
+  List<Sale> get sales => List.unmodifiable(_sales);
+
+  String get locale => _locale;
+  AppStrings get strings => AppStrings(_locale);
+
+  void toggleLocale() {
+    _locale = _locale == 'en' ? 'mr' : 'en';
+    notifyListeners();
+  }
 
   AppProvider() {
     _loadAll();
   }
 
   void _loadAll() {
-    final cropsBox = Hive.box(_cropsBoxName);
-    final expensesBox = Hive.box(_expensesBoxName);
-    final harvestsBox = Hive.box(_harvestsBoxName);
-
-    _crops = cropsBox.values
+    _crops = Hive.box(_cropsBoxName)
+        .values
         .map((e) => Crop.fromMap(Map<dynamic, dynamic>.from(e as Map)))
         .toList()
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
-    _expenses = expensesBox.values
+    _expenses = Hive.box(_expensesBoxName)
+        .values
         .map((e) => Expense.fromMap(Map<dynamic, dynamic>.from(e as Map)))
         .toList()
       ..sort((a, b) => b.date.compareTo(a.date));
 
-    _harvests = harvestsBox.values
-        .map((e) => HarvestSale.fromMap(Map<dynamic, dynamic>.from(e as Map)))
+    _harvests = Hive.box(_harvestsBoxName)
+        .values
+        .map((e) => Harvest.fromMap(Map<dynamic, dynamic>.from(e as Map)))
         .toList()
-      ..sort((a, b) => b.harvestDate.compareTo(a.harvestDate));
+      ..sort((a, b) => b.date.compareTo(a.date));
+
+    _sales = Hive.box(_salesBoxName)
+        .values
+        .map((e) => Sale.fromMap(Map<dynamic, dynamic>.from(e as Map)))
+        .toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
   }
 
   String _newId() => _uuid.v4();
@@ -78,9 +97,13 @@ class AppProvider extends ChangeNotifier {
     for (final h in _harvests.where((h) => h.cropId == id).toList()) {
       await Hive.box(_harvestsBoxName).delete(h.id);
     }
+    for (final s in _sales.where((s) => s.cropId == id).toList()) {
+      await Hive.box(_salesBoxName).delete(s.id);
+    }
     _crops.removeWhere((c) => c.id == id);
     _expenses.removeWhere((e) => e.cropId == id);
     _harvests.removeWhere((h) => h.cropId == id);
+    _sales.removeWhere((s) => s.cropId == id);
     notifyListeners();
   }
 
@@ -106,6 +129,31 @@ class AppProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> updateExpense({
+    required String id,
+    required String cropId,
+    required ExpenseCategory category,
+    required double amount,
+    String? description,
+    required DateTime date,
+  }) async {
+    final expense = Expense(
+      id: id,
+      cropId: cropId,
+      category: category,
+      amount: amount,
+      description: description,
+      date: date,
+    );
+    await Hive.box(_expensesBoxName).put(id, expense.toMap());
+    final idx = _expenses.indexWhere((e) => e.id == id);
+    if (idx != -1) {
+      _expenses[idx] = expense;
+      _expenses.sort((a, b) => b.date.compareTo(a.date));
+    }
+    notifyListeners();
+  }
+
   Future<void> deleteExpense(String id) async {
     await Hive.box(_expensesBoxName).delete(id);
     _expenses.removeWhere((e) => e.id == id);
@@ -116,24 +164,18 @@ class AppProvider extends ChangeNotifier {
 
   Future<void> addHarvest({
     required String cropId,
-    required double yieldQty,
-    required YieldUnit yieldUnit,
-    required DateTime harvestDate,
+    required double qty,
+    required YieldUnit unit,
+    required DateTime date,
     required String qualityGrade,
-    required double salePrice,
-    String? buyerName,
-    double? msp,
   }) async {
-    final harvest = HarvestSale(
+    final harvest = Harvest(
       id: _newId(),
       cropId: cropId,
-      yieldQty: yieldQty,
-      yieldUnit: yieldUnit,
-      harvestDate: harvestDate,
+      qty: qty,
+      unit: unit,
+      date: date,
       qualityGrade: qualityGrade,
-      salePrice: salePrice,
-      buyerName: buyerName,
-      msp: msp,
     );
     await Hive.box(_harvestsBoxName).put(harvest.id, harvest.toMap());
     _harvests.insert(0, harvest);
@@ -146,6 +188,38 @@ class AppProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ── Sales ─────────────────────────────────────────────────────────────────
+
+  Future<void> addSale({
+    required String cropId,
+    required double qty,
+    required YieldUnit unit,
+    required double pricePerUnit,
+    required DateTime date,
+    String? buyerName,
+    double? msp,
+  }) async {
+    final sale = Sale(
+      id: _newId(),
+      cropId: cropId,
+      qty: qty,
+      unit: unit,
+      pricePerUnit: pricePerUnit,
+      date: date,
+      buyerName: buyerName,
+      msp: msp,
+    );
+    await Hive.box(_salesBoxName).put(sale.id, sale.toMap());
+    _sales.insert(0, sale);
+    notifyListeners();
+  }
+
+  Future<void> deleteSale(String id) async {
+    await Hive.box(_salesBoxName).delete(id);
+    _sales.removeWhere((s) => s.id == id);
+    notifyListeners();
+  }
+
   // ── Computed helpers ──────────────────────────────────────────────────────
 
   List<Expense> expensesForCrop(String cropId) =>
@@ -154,20 +228,33 @@ class AppProvider extends ChangeNotifier {
   double totalExpensesForCrop(String cropId) =>
       expensesForCrop(cropId).fold(0.0, (s, e) => s + e.amount);
 
-  HarvestSale? harvestForCrop(String cropId) =>
-      _harvests.where((h) => h.cropId == cropId).firstOrNull;
+  List<Harvest> harvestsForCrop(String cropId) =>
+      _harvests.where((h) => h.cropId == cropId).toList();
+
+  List<Sale> salesForCrop(String cropId) =>
+      _sales.where((s) => s.cropId == cropId).toList();
+
+  double totalHarvestedKg(String cropId) =>
+      harvestsForCrop(cropId).fold(0.0, (s, h) => s + h.qtyInKg);
+
+  double totalSoldKg(String cropId) =>
+      salesForCrop(cropId).fold(0.0, (s, sale) => s + sale.qtyInKg);
+
+  double stockForCropInKg(String cropId) =>
+      (totalHarvestedKg(cropId) - totalSoldKg(cropId)).clamp(0, double.infinity);
+
+  double revenueForCrop(String cropId) =>
+      salesForCrop(cropId).fold(0.0, (s, sale) => s + sale.totalRevenue);
 
   double? profitForCrop(String cropId) {
-    final h = harvestForCrop(cropId);
-    if (h == null) return null;
-    return h.totalRevenue - totalExpensesForCrop(cropId);
+    final cropSales = salesForCrop(cropId);
+    if (cropSales.isEmpty) return null;
+    return revenueForCrop(cropId) - totalExpensesForCrop(cropId);
   }
 
-  double totalRevenue() =>
-      _harvests.fold(0.0, (s, h) => s + h.totalRevenue);
+  double totalRevenue() => _sales.fold(0.0, (s, sale) => s + sale.totalRevenue);
 
-  double totalExpenses() =>
-      _expenses.fold(0.0, (s, e) => s + e.amount);
+  double totalExpenses() => _expenses.fold(0.0, (s, e) => s + e.amount);
 
   double netProfit() => totalRevenue() - totalExpenses();
 
@@ -183,18 +270,19 @@ class AppProvider extends ChangeNotifier {
   }
 
   List<String> smartInsights() {
+    final s = strings;
     final insights = <String>[];
     final totalExp = totalExpenses();
 
-    for (final h in _harvests) {
-      if (h.msp != null && h.salePrice < h.msp!) {
-        final crop = _crops.where((c) => c.id == h.cropId).firstOrNull;
+    for (final sale in _sales) {
+      if (sale.msp != null && sale.pricePerUnit < sale.msp!) {
+        final crop = _crops.where((c) => c.id == sale.cropId).firstOrNull;
         if (crop != null) {
-          insights.add(
-            '${crop.name}: Sold below MSP'
-            ' (₹${h.salePrice.toStringAsFixed(0)}'
-            ' vs MSP ₹${h.msp!.toStringAsFixed(0)})',
-          );
+          insights.add(s.insightSoldBelowMsp(
+            crop.name,
+            sale.pricePerUnit.toStringAsFixed(0),
+            sale.msp!.toStringAsFixed(0),
+          ));
         }
       }
     }
@@ -205,33 +293,32 @@ class AppProvider extends ChangeNotifier {
       final laborTotal = byCat[ExpenseCategory.labor] ?? 0;
       final laborPct = (laborTotal / totalExp * 100).round();
       if (laborPct >= 30) {
-        insights.add(
-            'Labor is $laborPct% of total costs — consider mechanization');
+        insights.add(s.insightLaborPct(laborPct));
       }
 
       if (byCat.isNotEmpty) {
         final biggest =
             byCat.entries.reduce((a, b) => a.value > b.value ? a : b);
         final pct = (biggest.value / totalExp * 100).round();
-        insights.add(
-          '${biggest.key.displayName} is your biggest cost: $pct%'
-          ' (₹${_fmt(biggest.value)})',
-        );
+        insights.add(s.insightBiggestCost(
+          s.categoryName(biggest.key),
+          pct,
+          _fmt(biggest.value),
+        ));
       }
 
       final roi = netProfit() / totalExp * 100;
       if (roi > 0) {
-        insights.add('ROI: ${roi.toStringAsFixed(1)}% — positive returns');
+        insights.add(s.insightRoiPositive(roi.toStringAsFixed(1)));
       } else if (roi < 0) {
-        insights.add(
-            'ROI: ${roi.toStringAsFixed(1)}% — review your cost structure');
+        insights.add(s.insightRoiNegative(roi.toStringAsFixed(1)));
       }
     }
 
     if (_crops.isEmpty) {
-      insights.add('Add your first crop to get started');
+      insights.add(s.insightAddFirstCrop);
     } else if (insights.isEmpty) {
-      insights.add('Add expenses and harvest data to see insights');
+      insights.add(s.insightAddData);
     }
 
     return insights;
@@ -243,7 +330,7 @@ class AppProvider extends ChangeNotifier {
       final s = crop.season;
       result.putIfAbsent(
           s, () => {'revenue': 0, 'expenses': 0, 'profit': 0, 'count': 0});
-      final rev = harvestForCrop(crop.id)?.totalRevenue ?? 0;
+      final rev = revenueForCrop(crop.id);
       final exp = totalExpensesForCrop(crop.id);
       result[s]!['revenue'] = result[s]!['revenue']! + rev;
       result[s]!['expenses'] = result[s]!['expenses']! + exp;

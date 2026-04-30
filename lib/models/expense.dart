@@ -4,8 +4,7 @@ enum ExpenseCategory {
   landPreparation,
   ploughing,
   seeds,
-  urea,
-  dap,
+  fertilisers,
   pesticide,
   labor,
   irrigation,
@@ -22,10 +21,8 @@ extension ExpenseCategoryExt on ExpenseCategory {
         return 'Ploughing';
       case ExpenseCategory.seeds:
         return 'Seeds';
-      case ExpenseCategory.urea:
-        return 'Urea';
-      case ExpenseCategory.dap:
-        return 'DAP';
+      case ExpenseCategory.fertilisers:
+        return 'Fertilisers';
       case ExpenseCategory.pesticide:
         return 'Pesticide';
       case ExpenseCategory.labor:
@@ -47,10 +44,8 @@ extension ExpenseCategoryExt on ExpenseCategory {
         return Icons.agriculture;
       case ExpenseCategory.seeds:
         return Icons.grass;
-      case ExpenseCategory.urea:
+      case ExpenseCategory.fertilisers:
         return Icons.science;
-      case ExpenseCategory.dap:
-        return Icons.biotech;
       case ExpenseCategory.pesticide:
         return Icons.bug_report;
       case ExpenseCategory.labor:
@@ -72,10 +67,8 @@ extension ExpenseCategoryExt on ExpenseCategory {
         return const Color(0xFF8D6E63);
       case ExpenseCategory.seeds:
         return const Color(0xFF558B2F);
-      case ExpenseCategory.urea:
+      case ExpenseCategory.fertilisers:
         return const Color(0xFF1565C0);
-      case ExpenseCategory.dap:
-        return const Color(0xFF0288D1);
       case ExpenseCategory.pesticide:
         return const Color(0xFFC62828);
       case ExpenseCategory.labor:

@@ -2,6 +2,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/app_strings.dart';
 import '../models/crop.dart';
 import '../models/expense.dart';
 import '../providers/app_provider.dart';
@@ -20,118 +21,117 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final provider = context.watch<AppProvider>();
+    final s = provider.strings;
     return Scaffold(
-      appBar: AppBar(title: const Text('Expenses')),
-      body: Consumer<AppProvider>(
-        builder: (context, provider, _) {
-          if (provider.crops.isEmpty) {
-            return const Center(
-              child: Text('Add a crop first to track expenses',
-                  style: TextStyle(color: Colors.grey)),
-            );
-          }
-
-          final allExpenses = provider.expenses;
-          final filtered = allExpenses.where((e) {
-            final cropMatch =
-                _selectedCropId == null || e.cropId == _selectedCropId;
-            final catMatch =
-                _selectedCategory == null || e.category == _selectedCategory;
-            return cropMatch && catMatch;
-          }).toList();
-
-          final byCat = provider.expensesByCategory(
-              cropId: _selectedCropId);
-          final totalExp = _selectedCropId != null
-              ? provider.totalExpensesForCrop(_selectedCropId!)
-              : provider.totalExpenses();
-
-          ExpenseCategory? biggestCat;
-          if (byCat.isNotEmpty) {
-            biggestCat =
-                byCat.entries.reduce((a, b) => a.value > b.value ? a : b).key;
-          }
-
-          return CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Crop filter
-                    _CropFilterBar(
-                      crops: provider.crops,
-                      selectedId: _selectedCropId,
-                      onChanged: (id) =>
-                          setState(() => _selectedCropId = id),
-                    ),
-                    // Summary header
-                    if (totalExp > 0)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                        child: Row(
-                          children: [
-                            _SummaryCard(
-                              label: 'Total Spent',
-                              value: fmtCurrency(totalExp),
-                              color: kRed700,
-                            ),
-                            const SizedBox(width: 12),
-                            if (biggestCat != null)
-                              _SummaryCard(
-                                label: 'Biggest Cost',
-                                value: biggestCat.displayName,
-                                color: biggestCat.color,
-                                icon: biggestCat.icon,
-                              ),
-                          ],
-                        ),
-                      ),
-                    // Bar chart
-                    if (byCat.isNotEmpty)
-                      _ExpenseBarChart(byCat: byCat, total: totalExp),
-                    const SizedBox(height: 8),
-                    // Category filter chips
-                    _CategoryFilterBar(
-                      selected: _selectedCategory,
-                      onChanged: (cat) =>
-                          setState(() => _selectedCategory = cat),
-                    ),
-                    const Divider(height: 1),
-                  ],
-                ),
-              ),
-              if (filtered.isEmpty)
-                const SliverFillRemaining(
-                  child: Center(
-                    child: Text('No expenses found',
-                        style: TextStyle(color: Colors.grey)),
-                  ),
-                )
-              else
-                SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, i) => _ExpenseItem(
-                      expense: filtered[i],
-                      cropName: provider.crops
-                          .where((c) => c.id == filtered[i].cropId)
-                          .map((c) => c.name)
-                          .firstOrNull,
-                      onDelete: () =>
-                          provider.deleteExpense(filtered[i].id),
-                    ),
-                    childCount: filtered.length,
-                  ),
-                ),
-            ],
-          );
-        },
-      ),
+      appBar: AppBar(title: Text(s.navExpenses)),
+      body: provider.crops.isEmpty
+          ? Center(
+              child: Text(s.addCropFirstExpense,
+                  style: const TextStyle(color: Colors.grey)),
+            )
+          : _buildBody(context, provider, s),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showAddSheet(context),
         icon: const Icon(Icons.add),
-        label: const Text('Add Expense'),
+        label: Text(s.addExpense),
       ),
+    );
+  }
+
+  Widget _buildBody(
+      BuildContext context, AppProvider provider, AppStrings s) {
+    final allExpenses = provider.expenses;
+    final filtered = allExpenses.where((e) {
+      final cropMatch =
+          _selectedCropId == null || e.cropId == _selectedCropId;
+      final catMatch =
+          _selectedCategory == null || e.category == _selectedCategory;
+      return cropMatch && catMatch;
+    }).toList();
+
+    final byCat =
+        provider.expensesByCategory(cropId: _selectedCropId);
+    final totalExp = _selectedCropId != null
+        ? provider.totalExpensesForCrop(_selectedCropId!)
+        : provider.totalExpenses();
+
+    ExpenseCategory? biggestCat;
+    if (byCat.isNotEmpty) {
+      biggestCat =
+          byCat.entries.reduce((a, b) => a.value > b.value ? a : b).key;
+    }
+
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _CropFilterBar(
+                crops: provider.crops,
+                selectedId: _selectedCropId,
+                strings: s,
+                onChanged: (id) => setState(() => _selectedCropId = id),
+              ),
+              if (totalExp > 0)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: Row(
+                    children: [
+                      _SummaryCard(
+                        label: s.totalSpent,
+                        value: fmtCurrency(totalExp),
+                        color: kRed700,
+                      ),
+                      const SizedBox(width: 12),
+                      if (biggestCat != null)
+                        _SummaryCard(
+                          label: s.biggestCost,
+                          value: s.categoryName(biggestCat),
+                          color: biggestCat.color,
+                          icon: biggestCat.icon,
+                        ),
+                    ],
+                  ),
+                ),
+              if (byCat.isNotEmpty)
+                _ExpenseBarChart(byCat: byCat, total: totalExp, strings: s),
+              const SizedBox(height: 8),
+              _CategoryFilterBar(
+                selected: _selectedCategory,
+                strings: s,
+                onChanged: (cat) =>
+                    setState(() => _selectedCategory = cat),
+              ),
+              const Divider(height: 1),
+            ],
+          ),
+        ),
+        if (filtered.isEmpty)
+          SliverFillRemaining(
+            child: Center(
+              child: Text(s.noExpensesFound,
+                  style: const TextStyle(color: Colors.grey)),
+            ),
+          )
+        else
+          SliverList(
+            delegate: SliverChildBuilderDelegate(
+              (context, i) => _ExpenseItem(
+                expense: filtered[i],
+                cropName: provider.crops
+                    .where((c) => c.id == filtered[i].cropId)
+                    .map((c) => c.name)
+                    .firstOrNull,
+                strings: s,
+                onDelete: () => provider.deleteExpense(filtered[i].id),
+                onEdit: () => _showEditSheet(context, filtered[i]),
+              ),
+              childCount: filtered.length,
+            ),
+          ),
+      ],
     );
   }
 
@@ -149,16 +149,31 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
           initialCropId: _selectedCropId ?? provider.crops.first.id),
     );
   }
+
+  void _showEditSheet(BuildContext context, Expense expense) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => _AddExpenseSheet(
+          initialCropId: expense.cropId, existing: expense),
+    );
+  }
 }
 
 class _CropFilterBar extends StatelessWidget {
   final List<Crop> crops;
   final String? selectedId;
   final ValueChanged<String?> onChanged;
+  final AppStrings strings;
   const _CropFilterBar(
       {required this.crops,
       required this.selectedId,
-      required this.onChanged});
+      required this.onChanged,
+      required this.strings});
 
   @override
   Widget build(BuildContext context) {
@@ -169,7 +184,7 @@ class _CropFilterBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         children: [
           _FilterChip(
-              label: 'All Crops',
+              label: strings.allCrops,
               selected: selectedId == null,
               onTap: () => onChanged(null)),
           ...crops.map((c) => _FilterChip(
@@ -186,7 +201,11 @@ class _CropFilterBar extends StatelessWidget {
 class _CategoryFilterBar extends StatelessWidget {
   final ExpenseCategory? selected;
   final ValueChanged<ExpenseCategory?> onChanged;
-  const _CategoryFilterBar({required this.selected, required this.onChanged});
+  final AppStrings strings;
+  const _CategoryFilterBar(
+      {required this.selected,
+      required this.onChanged,
+      required this.strings});
 
   @override
   Widget build(BuildContext context) {
@@ -197,11 +216,11 @@ class _CategoryFilterBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         children: [
           _FilterChip(
-              label: 'All',
+              label: strings.all,
               selected: selected == null,
               onTap: () => onChanged(null)),
           ...ExpenseCategory.values.map((cat) => _FilterChip(
-                label: cat.displayName,
+                label: strings.categoryName(cat),
                 selected: selected == cat,
                 color: cat.color,
                 onTap: () => onChanged(selected == cat ? null : cat),
@@ -300,7 +319,9 @@ class _SummaryCard extends StatelessWidget {
 class _ExpenseBarChart extends StatelessWidget {
   final Map<ExpenseCategory, double> byCat;
   final double total;
-  const _ExpenseBarChart({required this.byCat, required this.total});
+  final AppStrings strings;
+  const _ExpenseBarChart(
+      {required this.byCat, required this.total, required this.strings});
 
   @override
   Widget build(BuildContext context) {
@@ -313,7 +334,7 @@ class _ExpenseBarChart extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Expense Breakdown',
+          Text(strings.expenseBreakdown,
               style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 12),
           SizedBox(
@@ -327,7 +348,7 @@ class _ExpenseBarChart extends StatelessWidget {
                     getTooltipItem: (group, groupIndex, rod, rodIndex) {
                       final cat = entries[groupIndex].key;
                       return BarTooltipItem(
-                        '${cat.displayName}\n${fmtCurrency(rod.toY)}',
+                        '${strings.categoryName(cat)}\n${fmtCurrency(rod.toY)}',
                         const TextStyle(color: Colors.white, fontSize: 12),
                       );
                     },
@@ -359,7 +380,7 @@ class _ExpenseBarChart extends StatelessWidget {
                         return Padding(
                           padding: const EdgeInsets.only(top: 4),
                           child: Text(
-                            entries[idx].key.displayName,
+                            strings.categoryName(entries[idx].key),
                             style: const TextStyle(fontSize: 8),
                             textAlign: TextAlign.center,
                           ),
@@ -397,18 +418,24 @@ class _ExpenseItem extends StatelessWidget {
   final Expense expense;
   final String? cropName;
   final VoidCallback onDelete;
+  final VoidCallback onEdit;
+  final AppStrings strings;
   const _ExpenseItem(
-      {required this.expense, this.cropName, required this.onDelete});
+      {required this.expense,
+      this.cropName,
+      required this.onDelete,
+      required this.onEdit,
+      required this.strings});
 
   @override
   Widget build(BuildContext context) {
     return ListTile(
       leading: CircleAvatar(
         backgroundColor: expense.category.color.withOpacity(0.15),
-        child:
-            Icon(expense.category.icon, color: expense.category.color, size: 20),
+        child: Icon(expense.category.icon,
+            color: expense.category.color, size: 20),
       ),
-      title: Text(expense.category.displayName,
+      title: Text(strings.categoryName(expense.category),
           style: const TextStyle(fontWeight: FontWeight.w600)),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -417,8 +444,7 @@ class _ExpenseItem extends StatelessWidget {
             Text(cropName!, style: const TextStyle(fontSize: 12)),
           if (expense.description != null && expense.description!.isNotEmpty)
             Text(expense.description!,
-                style:
-                    const TextStyle(fontSize: 12, color: Colors.grey)),
+                style: const TextStyle(fontSize: 12, color: Colors.grey)),
           Text(fmtDate(expense.date),
               style: const TextStyle(fontSize: 11, color: Colors.grey)),
         ],
@@ -429,6 +455,11 @@ class _ExpenseItem extends StatelessWidget {
           Text(fmtCurrency(expense.amount),
               style: const TextStyle(
                   fontWeight: FontWeight.bold, color: kRed700, fontSize: 15)),
+          IconButton(
+            onPressed: onEdit,
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            color: Colors.blueGrey,
+          ),
           IconButton(
             onPressed: onDelete,
             icon: const Icon(Icons.delete_outline, size: 18),
@@ -444,7 +475,8 @@ class _ExpenseItem extends StatelessWidget {
 
 class _AddExpenseSheet extends StatefulWidget {
   final String initialCropId;
-  const _AddExpenseSheet({required this.initialCropId});
+  final Expense? existing;
+  const _AddExpenseSheet({required this.initialCropId, this.existing});
 
   @override
   State<_AddExpenseSheet> createState() => _AddExpenseSheetState();
@@ -453,15 +485,22 @@ class _AddExpenseSheet extends StatefulWidget {
 class _AddExpenseSheetState extends State<_AddExpenseSheet> {
   final _formKey = GlobalKey<FormState>();
   late String _cropId;
-  ExpenseCategory _category = ExpenseCategory.seeds;
+  late ExpenseCategory _category;
   final _amountCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
-  DateTime _date = DateTime.now();
+  late DateTime _date;
+
+  bool get _isEditing => widget.existing != null;
 
   @override
   void initState() {
     super.initState();
-    _cropId = widget.initialCropId;
+    final e = widget.existing;
+    _cropId = e?.cropId ?? widget.initialCropId;
+    _category = e?.category ?? ExpenseCategory.seeds;
+    _amountCtrl.text = e != null ? e.amount.toString() : '';
+    _descCtrl.text = e?.description ?? '';
+    _date = e?.date ?? DateTime.now();
   }
 
   @override
@@ -474,6 +513,7 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
   @override
   Widget build(BuildContext context) {
     final provider = context.read<AppProvider>();
+    final s = provider.strings;
     return Padding(
       padding: EdgeInsets.only(
         left: 20,
@@ -489,8 +529,8 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
           children: [
             Row(
               children: [
-                const Text('Add Expense',
-                    style: TextStyle(
+                Text(_isEditing ? s.editExpense : s.addExpense,
+                    style: const TextStyle(
                         fontSize: 18, fontWeight: FontWeight.bold)),
                 const Spacer(),
                 IconButton(
@@ -501,10 +541,10 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
             const SizedBox(height: 14),
             DropdownButtonFormField<String>(
               value: _cropId,
-              decoration: const InputDecoration(
-                labelText: 'Crop',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.grass),
+              decoration: InputDecoration(
+                labelText: s.crop,
+                border: const OutlineInputBorder(),
+                prefixIcon: const Icon(Icons.grass),
               ),
               items: provider.crops
                   .map((c) =>
@@ -515,10 +555,10 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
             const SizedBox(height: 14),
             DropdownButtonFormField<ExpenseCategory>(
               value: _category,
-              decoration: const InputDecoration(
-                labelText: 'Category',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.category),
+              decoration: InputDecoration(
+                labelText: s.category,
+                border: const OutlineInputBorder(),
+                prefixIcon: const Icon(Icons.category),
               ),
               items: ExpenseCategory.values
                   .map((cat) => DropdownMenuItem(
@@ -527,7 +567,7 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
                           children: [
                             Icon(cat.icon, color: cat.color, size: 18),
                             const SizedBox(width: 8),
-                            Text(cat.displayName),
+                            Text(s.categoryName(cat)),
                           ],
                         ),
                       ))
@@ -539,25 +579,25 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
               controller: _amountCtrl,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Amount (₹)',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.currency_rupee),
+              decoration: InputDecoration(
+                labelText: s.amountRs,
+                border: const OutlineInputBorder(),
+                prefixIcon: const Icon(Icons.currency_rupee),
               ),
               validator: (v) {
-                if (v == null || v.trim().isEmpty) return 'Required';
-                if (double.tryParse(v) == null) return 'Enter a valid number';
-                if (double.parse(v) <= 0) return 'Must be > 0';
+                if (v == null || v.trim().isEmpty) return s.validRequired;
+                if (double.tryParse(v) == null) return s.validNumber;
+                if (double.parse(v) <= 0) return s.validPositive;
                 return null;
               },
             ),
             const SizedBox(height: 14),
             TextFormField(
               controller: _descCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Description (optional)',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.notes),
+              decoration: InputDecoration(
+                labelText: s.descriptionOptional,
+                border: const OutlineInputBorder(),
+                prefixIcon: const Icon(Icons.notes),
               ),
             ),
             const SizedBox(height: 14),
@@ -565,10 +605,10 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
               onTap: _pickDate,
               borderRadius: BorderRadius.circular(8),
               child: InputDecorator(
-                decoration: const InputDecoration(
-                  labelText: 'Date',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.calendar_today),
+                decoration: InputDecoration(
+                  labelText: s.date,
+                  border: const OutlineInputBorder(),
+                  prefixIcon: const Icon(Icons.calendar_today),
                 ),
                 child: Text(fmtDate(_date)),
               ),
@@ -578,8 +618,8 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
               width: double.infinity,
               child: FilledButton(
                 onPressed: _submit,
-                child: const Text('Add Expense',
-                    style: TextStyle(fontSize: 16)),
+                child: Text(_isEditing ? s.saveChanges : s.addExpense,
+                    style: const TextStyle(fontSize: 16)),
               ),
             ),
           ],
@@ -600,13 +640,27 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
 
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
-    context.read<AppProvider>().addExpense(
-          cropId: _cropId,
-          category: _category,
-          amount: double.parse(_amountCtrl.text),
-          description: _descCtrl.text.trim().isEmpty ? null : _descCtrl.text,
-          date: _date,
-        );
+    final provider = context.read<AppProvider>();
+    final amount = double.parse(_amountCtrl.text);
+    final desc = _descCtrl.text.trim().isEmpty ? null : _descCtrl.text.trim();
+    if (_isEditing) {
+      provider.updateExpense(
+        id: widget.existing!.id,
+        cropId: _cropId,
+        category: _category,
+        amount: amount,
+        description: desc,
+        date: _date,
+      );
+    } else {
+      provider.addExpense(
+        cropId: _cropId,
+        category: _category,
+        amount: amount,
+        description: desc,
+        date: _date,
+      );
+    }
     Navigator.pop(context);
   }
 }

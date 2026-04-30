@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/app_strings.dart';
 import '../models/crop.dart';
-import '../models/harvest.dart';
 import '../providers/app_provider.dart';
 import '../utils/constants.dart';
 
@@ -12,10 +11,22 @@ class CropsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final provider = context.watch<AppProvider>();
+    final s = provider.strings;
     return Scaffold(
       appBar: AppBar(
         title: const Text('KhetBook'),
         actions: [
+          TextButton(
+            onPressed: provider.toggleLocale,
+            child: Text(
+              s.langToggle,
+              style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: Image.asset('assets/leaf.png',
@@ -23,23 +34,18 @@ class CropsScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: Consumer<AppProvider>(
-        builder: (context, provider, _) {
-          if (provider.crops.isEmpty) {
-            return _EmptyState(onAdd: () => _showAddDialog(context));
-          }
-          return ListView.builder(
-            padding: const EdgeInsets.all(12),
-            itemCount: provider.crops.length,
-            itemBuilder: (context, i) =>
-                _CropCard(crop: provider.crops[i], provider: provider),
-          );
-        },
-      ),
+      body: provider.crops.isEmpty
+          ? _EmptyState(strings: s, onAdd: () => _showAddDialog(context))
+          : ListView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: provider.crops.length,
+              itemBuilder: (context, i) =>
+                  _CropCard(crop: provider.crops[i], provider: provider),
+            ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showAddDialog(context),
         icon: const Icon(Icons.add),
-        label: const Text('Add Crop'),
+        label: Text(s.addCrop),
       ),
     );
   }
@@ -59,32 +65,41 @@ class CropsScreen extends StatelessWidget {
 
 class _EmptyState extends StatelessWidget {
   final VoidCallback onAdd;
-  const _EmptyState({required this.onAdd});
+  final AppStrings strings;
+  const _EmptyState({required this.onAdd, required this.strings});
 
   @override
   Widget build(BuildContext context) {
+    final s = strings;
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           const Icon(Icons.grass, size: 72, color: Color(0xFFBDBDBD)),
           const SizedBox(height: 16),
-          const Text('No crops yet',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+          Text(s.noCropsYet,
+              style:
+                  const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
-          const Text('Tap the button below to add your first crop season',
+          Text(s.noCropsSub,
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey)),
+              style: const TextStyle(color: Colors.grey)),
           const SizedBox(height: 24),
           FilledButton.icon(
             onPressed: onAdd,
             icon: const Icon(Icons.add),
-            label: const Text('Add Crop'),
+            label: Text(s.addCrop),
           ),
         ],
       ),
     );
   }
+}
+
+String _fmtKg(double kg) {
+  if (kg >= 1000) return '${(kg / 1000).toStringAsFixed(1)} T';
+  if (kg >= 100) return '${(kg / 100).toStringAsFixed(1)} Q';
+  return '${kg.toStringAsFixed(0)} kg';
 }
 
 class _CropCard extends StatelessWidget {
@@ -94,9 +109,11 @@ class _CropCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = provider.strings;
     final profit = provider.profitForCrop(crop.id);
     final totalExp = provider.totalExpensesForCrop(crop.id);
-    final harvest = provider.harvestForCrop(crop.id);
+    final harvestCount = provider.harvestsForCrop(crop.id).length;
+    final stockKg = provider.stockForCropInKg(crop.id);
     final seasonColor = kSeasonColors[crop.season] ?? kGreen800;
 
     return Card(
@@ -135,7 +152,7 @@ class _CropCard extends StatelessWidget {
                     border: Border.all(color: seasonColor.withOpacity(0.4)),
                   ),
                   child: Text(
-                    crop.season,
+                    s.seasonName(crop.season),
                     style: TextStyle(
                         color: seasonColor,
                         fontSize: 12,
@@ -154,31 +171,35 @@ class _CropCard extends StatelessWidget {
                     label: '${crop.landArea} acres'),
                 _InfoChip(
                     icon: Icons.calendar_today,
-                    label: 'Sown: ${fmtDate(crop.sowingDate)}'),
+                    label: '${s.sown}: ${fmtDate(crop.sowingDate)}'),
                 if (totalExp > 0)
                   _InfoChip(
                       icon: Icons.trending_down,
-                      label: 'Cost: ${fmtCurrency(totalExp)}',
+                      label: '${s.cost}: ${fmtCurrency(totalExp)}',
                       color: kRed700),
-                if (harvest != null)
+                if (harvestCount > 0)
                   _InfoChip(
                       icon: Icons.agriculture,
-                      label:
-                          '${harvest.yieldQty} ${harvest.yieldUnit.displayName}',
+                      label: s.harvestCount(harvestCount),
                       color: kGreen800),
+                if (stockKg > 0)
+                  _InfoChip(
+                      icon: Icons.inventory_2_outlined,
+                      label: '${s.stock}: ${_fmtKg(stockKg)}',
+                      color: kAmber700),
               ],
             ),
             if (profit != null) ...[
               const SizedBox(height: 10),
-              _ProfitBadge(profit: profit, landArea: crop.landArea),
+              _ProfitBadge(profit: profit, landArea: crop.landArea, strings: s),
             ],
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerRight,
               child: TextButton.icon(
-                onPressed: () => _confirmDelete(context),
+                onPressed: () => _confirmDelete(context, s),
                 icon: const Icon(Icons.delete_outline, size: 18),
-                label: const Text('Delete'),
+                label: Text(s.delete),
                 style: TextButton.styleFrom(foregroundColor: Colors.red),
               ),
             ),
@@ -188,23 +209,23 @@ class _CropCard extends StatelessWidget {
     );
   }
 
-  void _confirmDelete(BuildContext context) {
+  void _confirmDelete(BuildContext context, AppStrings s) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete Crop?'),
-        content: Text(
-            'This will delete "${crop.name}" and all its expenses & harvest data.'),
+        title: Text(s.deleteCropTitle),
+        content: Text(s.deleteCropConfirm(crop.name)),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(s.cancel)),
           FilledButton(
             onPressed: () {
               provider.deleteCrop(crop.id);
               Navigator.pop(ctx);
             },
             style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Delete'),
+            child: Text(s.delete),
           ),
         ],
       ),
@@ -215,7 +236,11 @@ class _CropCard extends StatelessWidget {
 class _ProfitBadge extends StatelessWidget {
   final double profit;
   final double landArea;
-  const _ProfitBadge({required this.profit, required this.landArea});
+  final AppStrings strings;
+  const _ProfitBadge(
+      {required this.profit,
+      required this.landArea,
+      required this.strings});
 
   @override
   Widget build(BuildContext context) {
@@ -236,7 +261,7 @@ class _ProfitBadge extends StatelessWidget {
               color: color, size: 18),
           const SizedBox(width: 6),
           Text(
-            '${isProfit ? '+' : ''}${fmtCurrency(profit)} net  |  ${fmtCurrency(perAcre)}/acre',
+            '${isProfit ? '+' : ''}${fmtCurrency(profit)} ${strings.net}  |  ${fmtCurrency(perAcre)}${strings.perAcre}',
             style: TextStyle(
                 color: color, fontWeight: FontWeight.w700, fontSize: 13),
           ),
@@ -292,6 +317,7 @@ class _AddCropSheetState extends State<_AddCropSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final s = context.read<AppProvider>().strings;
     return Padding(
       padding: EdgeInsets.only(
         left: 20,
@@ -307,9 +333,9 @@ class _AddCropSheetState extends State<_AddCropSheet> {
           children: [
             Row(
               children: [
-                const Text('Add Crop Season',
-                    style:
-                        TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                Text(s.addCropSeason,
+                    style: const TextStyle(
+                        fontSize: 18, fontWeight: FontWeight.bold)),
                 const Spacer(),
                 IconButton(
                     onPressed: () => Navigator.pop(context),
@@ -317,19 +343,17 @@ class _AddCropSheetState extends State<_AddCropSheet> {
               ],
             ),
             const SizedBox(height: 16),
-            // Crop name with autocomplete
             Autocomplete<Map<String, String>>(
               optionsBuilder: (textEditingValue) {
-                if (textEditingValue.text.isEmpty) {
-                  return const [];
-                }
+                if (textEditingValue.text.isEmpty) return const [];
                 final query = textEditingValue.text.toLowerCase();
                 return kCropSuggestions.where((c) {
                   return c['name']!.toLowerCase().contains(query) ||
                       c['marathi']!.contains(query);
                 }).cast<Map<String, String>>();
               },
-              displayStringForOption: (opt) => opt['name']!,
+              displayStringForOption: (opt) =>
+                  s.isMarathi ? opt['marathi']! : opt['name']!,
               onSelected: (opt) {
                 _nameController.text = opt['name']!;
                 setState(() {
@@ -343,27 +367,28 @@ class _AddCropSheetState extends State<_AddCropSheet> {
                 return TextFormField(
                   controller: controller,
                   focusNode: focusNode,
-                  decoration: const InputDecoration(
-                    labelText: 'Crop Name',
-                    hintText: 'e.g. Wheat, गहू',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.grass),
+                  decoration: InputDecoration(
+                    labelText: s.cropName,
+                    hintText: s.cropNameHint,
+                    border: const OutlineInputBorder(),
+                    prefixIcon: const Icon(Icons.grass),
                   ),
                   validator: (v) =>
-                      (v == null || v.trim().isEmpty) ? 'Required' : null,
+                      (v == null || v.trim().isEmpty) ? s.validRequired : null,
                 );
               },
             ),
             const SizedBox(height: 14),
             DropdownButtonFormField<String>(
               value: _season,
-              decoration: const InputDecoration(
-                labelText: 'Season',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.wb_sunny_outlined),
+              decoration: InputDecoration(
+                labelText: s.season,
+                border: const OutlineInputBorder(),
+                prefixIcon: const Icon(Icons.wb_sunny_outlined),
               ),
               items: kSeasons
-                  .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                  .map((season) => DropdownMenuItem(
+                      value: season, child: Text(s.seasonName(season))))
                   .toList(),
               onChanged: (v) => setState(() => _season = v!),
             ),
@@ -372,15 +397,15 @@ class _AddCropSheetState extends State<_AddCropSheet> {
               controller: _areaController,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Land Area (acres)',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.straighten),
+              decoration: InputDecoration(
+                labelText: s.landArea,
+                border: const OutlineInputBorder(),
+                prefixIcon: const Icon(Icons.straighten),
               ),
               validator: (v) {
-                if (v == null || v.trim().isEmpty) return 'Required';
-                if (double.tryParse(v) == null) return 'Enter a valid number';
-                if (double.parse(v) <= 0) return 'Must be > 0';
+                if (v == null || v.trim().isEmpty) return s.validRequired;
+                if (double.tryParse(v) == null) return s.validNumber;
+                if (double.parse(v) <= 0) return s.validPositive;
                 return null;
               },
             ),
@@ -389,10 +414,10 @@ class _AddCropSheetState extends State<_AddCropSheet> {
               onTap: _pickDate,
               borderRadius: BorderRadius.circular(8),
               child: InputDecorator(
-                decoration: const InputDecoration(
-                  labelText: 'Sowing Date',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.calendar_today),
+                decoration: InputDecoration(
+                  labelText: s.sowingDate,
+                  border: const OutlineInputBorder(),
+                  prefixIcon: const Icon(Icons.calendar_today),
                 ),
                 child: Text(fmtDate(_sowingDate)),
               ),
@@ -402,7 +427,8 @@ class _AddCropSheetState extends State<_AddCropSheet> {
               width: double.infinity,
               child: FilledButton(
                 onPressed: _submit,
-                child: const Text('Add Crop', style: TextStyle(fontSize: 16)),
+                child: Text(s.addCrop,
+                    style: const TextStyle(fontSize: 16)),
               ),
             ),
           ],
