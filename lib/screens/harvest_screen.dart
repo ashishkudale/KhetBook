@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../l10n/app_strings.dart';
+import '../utils/app_strings.dart';
 import '../models/crop.dart';
 import '../models/harvest.dart';
 import '../providers/app_provider.dart';

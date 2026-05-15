@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
 import 'package:uuid/uuid.dart';
-import '../l10n/app_strings.dart';
+import '../utils/app_strings.dart';
 import '../models/crop.dart';
 import '../models/expense.dart';
 import '../models/harvest.dart';

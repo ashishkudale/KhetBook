@@ -2,7 +2,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../l10n/app_strings.dart';
+import '../utils/app_strings.dart';
 import '../models/crop.dart';
 import '../models/expense.dart';
 import '../providers/app_provider.dart';
