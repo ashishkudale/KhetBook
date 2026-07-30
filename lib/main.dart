@@ -7,6 +7,7 @@ import 'screens/crops_screen.dart';
 import 'screens/expenses_screen.dart';
 import 'screens/harvest_screen.dart';
 import 'screens/analysis_screen.dart';
+import 'screens/settings_screen.dart';
 import 'utils/constants.dart';
 
 void main() async {
@@ -16,6 +17,7 @@ void main() async {
   await Hive.openBox('expenses');
   await Hive.openBox('harvest_events');
   await Hive.openBox('sales');
+  await Hive.openBox('settings');
   runApp(
     ChangeNotifierProvider(
       create: (_) => AppProvider(),
@@ -71,6 +73,7 @@ class _HomeScreenState extends State<_HomeScreen> {
     ExpensesScreen(),
     HarvestScreen(),
     AnalysisScreen(),
+    SettingsScreen(),
   ];
 
   @override
@@ -103,6 +106,11 @@ class _HomeScreenState extends State<_HomeScreen> {
                 icon: const Icon(Icons.bar_chart_outlined),
                 selectedIcon: const Icon(Icons.bar_chart),
                 label: s.navAnalysis,
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.settings_outlined),
+                selectedIcon: const Icon(Icons.settings),
+                label: s.navSettings,
               ),
             ],
           ),

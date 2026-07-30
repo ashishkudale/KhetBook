@@ -17,16 +17,6 @@ class CropsScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('KhetBook'),
         actions: [
-          TextButton(
-            onPressed: provider.toggleLocale,
-            child: Text(
-              s.langToggle,
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold),
-            ),
-          ),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: Image.asset('assets/leaf.png',

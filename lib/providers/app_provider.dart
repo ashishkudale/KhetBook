@@ -11,6 +11,8 @@ class AppProvider extends ChangeNotifier {
   static const _expensesBoxName = 'expenses';
   static const _harvestsBoxName = 'harvest_events';
   static const _salesBoxName = 'sales';
+  static const _settingsBoxName = 'settings';
+  static const _localeKey = 'locale';
 
   final _uuid = const Uuid();
 
@@ -19,7 +21,7 @@ class AppProvider extends ChangeNotifier {
   List<Harvest> _harvests = [];
   List<Sale> _sales = [];
 
-  String _locale = 'mr';
+  late String _locale;
 
   List<Crop> get crops => List.unmodifiable(_crops);
   List<Expense> get expenses => List.unmodifiable(_expenses);
@@ -29,12 +31,14 @@ class AppProvider extends ChangeNotifier {
   String get locale => _locale;
   AppStrings get strings => AppStrings(_locale);
 
-  void toggleLocale() {
-    _locale = _locale == 'en' ? 'mr' : 'en';
+  void setLocale(String locale) {
+    _locale = locale;
+    Hive.box(_settingsBoxName).put(_localeKey, locale);
     notifyListeners();
   }
 
   AppProvider() {
+    _locale = Hive.box(_settingsBoxName).get(_localeKey, defaultValue: 'mr') as String;
     _loadAll();
   }
 

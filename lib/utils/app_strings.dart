@@ -15,6 +15,13 @@ class AppStrings {
   String get navExpenses => _t('Expenses', 'खर्च');
   String get navHarvest => _t('Harvest', 'कापणी');
   String get navAnalysis => _t('Analysis', 'विश्लेषण');
+  String get navSettings => _t('Settings', 'सेटिंग्ज');
+
+  // Settings screen
+  String get settingsTitle => _t('Settings', 'सेटिंग्ज');
+  String get settingsLanguage => _t('Language', 'भाषा');
+  String get settingsLanguageEnglish => 'English';
+  String get settingsLanguageMarathi => 'मराठी';
 
   // Common
   String get cancel => _t('Cancel', 'रद्द करा');
