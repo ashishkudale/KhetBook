@@ -1,6 +1,6 @@
 name: khetbook
 description: KhetBook - Farm profit & loss tracker for Indian farmers
-version: 2.0.0+4
+version: 2.0.1+5
 publish_to: 'none'
 
 environment:
